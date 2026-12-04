@@ -95,8 +95,21 @@ int main(int argc, char* argv[]) {
         if (xdg_runtime_dir) args.push_back(std::string("XDG_RUNTIME_DIR=") + xdg_runtime_dir);
 
         // pkexec starts the program with a different working directory, so a path
-        // like ./spacemap would not resolve; pass an absolute path.
-        std::string abs_exe_path = std::filesystem::absolute(argv[0]).string();
+        // like ./spacemap would not resolve; pass a verified absolute path.
+        // On Linux, resolve /proc/self/exe so an attacker-controlled argv[0]
+        // cannot redirect pkexec to an arbitrary binary.
+        std::string abs_exe_path;
+#ifdef __linux__
+        std::error_code ec;
+        auto canonical_exe = std::filesystem::canonical("/proc/self/exe", ec);
+        if (!ec && !canonical_exe.empty()) {
+            abs_exe_path = canonical_exe.string();
+        } else {
+            abs_exe_path = std::filesystem::absolute(argv[0]).string();
+        }
+#else
+        abs_exe_path = std::filesystem::absolute(argv[0]).string();
+#endif
         args.push_back(abs_exe_path);
 
         // Forward the user's original arguments, including --elevate (harmless: the

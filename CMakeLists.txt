@@ -33,9 +33,12 @@ endif()
 # Enable security hardening flags for GCC and Clang compilers
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(
+        -Wall
+        -Wextra
         -D_GLIBCXX_ASSERTIONS       # Bounds checking on std::vector/string/array
         -fstack-protector-strong    # Canary protection against stack buffer overflows
         -fPIE                       # Position-independent code for ASLR
+        $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=2>
     )
     if(NOT APPLE)
         add_link_options(
