@@ -188,6 +188,114 @@ Theme ThemeManager::themeFromJson(const QJsonObject& obj) const {
     return t;
 }
 
+// ---------------------------------------------------------------------------
+// Self-test. ThemeManager::test_theme_json_round_trip() is called by main()
+// when the program is started with --test-only. It serialises a Theme with
+// a distinct colour in every field (percentBarColor semi-transparent, as in
+// the built-in presets) and checks that themeFromJson() restores every
+// field, alpha included, unchanged. Each check uses assert(), so a failure
+// aborts in non-NDEBUG builds.
+// ---------------------------------------------------------------------------
+#include <cassert>
+#include <iostream>
+
+/** Runs the JSON round-trip self-test described above; prints a line on success. */
+void ThemeManager::test_theme_json_round_trip() {
+    ThemeManager& manager = instance();
+
+    // Distinct colour per field, so a swapped/misnamed JSON key is caught.
+    Theme theme;
+    theme.name = "Round Trip Test";
+    theme.windowBg = QColor(10, 11, 12);
+    theme.panelBg = QColor(20, 21, 22);
+    theme.hudBg = QColor(30, 31, 32);
+    theme.hudBorder = QColor(40, 41, 42);
+    theme.inputBg = QColor(50, 51, 52);
+    theme.inputBorder = QColor(60, 61, 62);
+    theme.inputFocusBorder = QColor(70, 71, 72);
+    theme.buttonBg = QColor(80, 81, 82);
+    theme.buttonHoverBg = QColor(90, 91, 92);
+    theme.buttonPressedBg = QColor(100, 101, 102);
+    theme.buttonBorder = QColor(110, 111, 112);
+    theme.buttonText = QColor(120, 121, 122);
+    theme.textPrimary = QColor(130, 131, 132);
+    theme.textSecondary = QColor(140, 141, 142);
+    theme.treeBg = QColor(150, 151, 152);
+    theme.treeAltBg = QColor(160, 161, 162);
+    theme.treeItemHover = QColor(170, 171, 172);
+    theme.treeItemSelected = QColor(180, 181, 182);
+    theme.treeItemSelectedText = QColor(190, 191, 192);
+    theme.percentBarColor = QColor(70, 130, 180, 100); // semi-transparent on purpose
+    theme.headerBg = QColor(200, 201, 202);
+    theme.headerText = QColor(210, 211, 212);
+    theme.headerBorder = QColor(220, 221, 222);
+    theme.progressBg = QColor(230, 231, 232);
+    theme.progressChunk = QColor(240, 241, 242);
+    theme.progressText = QColor(250, 251, 252);
+    theme.progressBorder = QColor(15, 25, 35);
+    theme.menuBg = QColor(45, 55, 65);
+    theme.menuText = QColor(75, 85, 95);
+    theme.menuSelectedBg = QColor(105, 115, 125);
+    theme.menuBorder = QColor(135, 145, 155);
+    theme.deleteEnabledBg = QColor(165, 175, 185);
+    theme.deleteEnabledBorder = QColor(195, 205, 215);
+
+    const QJsonObject json = manager.themeToJson(theme);
+
+    // HexArgb serialisation keeps the alpha channel: 100 = 0x64.
+    assert(json["percentBarColor"].toString() == "#644682b4");
+
+    const Theme restored = manager.themeFromJson(json);
+    assert(restored.name == theme.name);
+
+    auto check = [](const QColor& actual, const QColor& expected, const char* field) {
+        if (actual != expected) {
+            std::cerr << "Theme JSON round-trip mismatch in " << field << ": expected "
+                      << qPrintable(expected.name(QColor::HexArgb)) << ", got "
+                      << qPrintable(actual.name(QColor::HexArgb)) << "\n";
+        }
+        assert(actual == expected);
+    };
+    check(restored.windowBg, theme.windowBg, "windowBg");
+    check(restored.panelBg, theme.panelBg, "panelBg");
+    check(restored.hudBg, theme.hudBg, "hudBg");
+    check(restored.hudBorder, theme.hudBorder, "hudBorder");
+    check(restored.inputBg, theme.inputBg, "inputBg");
+    check(restored.inputBorder, theme.inputBorder, "inputBorder");
+    check(restored.inputFocusBorder, theme.inputFocusBorder, "inputFocusBorder");
+    check(restored.buttonBg, theme.buttonBg, "buttonBg");
+    check(restored.buttonHoverBg, theme.buttonHoverBg, "buttonHoverBg");
+    check(restored.buttonPressedBg, theme.buttonPressedBg, "buttonPressedBg");
+    check(restored.buttonBorder, theme.buttonBorder, "buttonBorder");
+    check(restored.buttonText, theme.buttonText, "buttonText");
+    check(restored.textPrimary, theme.textPrimary, "textPrimary");
+    check(restored.textSecondary, theme.textSecondary, "textSecondary");
+    check(restored.treeBg, theme.treeBg, "treeBg");
+    check(restored.treeAltBg, theme.treeAltBg, "treeAltBg");
+    check(restored.treeItemHover, theme.treeItemHover, "treeItemHover");
+    check(restored.treeItemSelected, theme.treeItemSelected, "treeItemSelected");
+    check(restored.treeItemSelectedText, theme.treeItemSelectedText, "treeItemSelectedText");
+    check(restored.percentBarColor, theme.percentBarColor, "percentBarColor");
+    check(restored.headerBg, theme.headerBg, "headerBg");
+    check(restored.headerText, theme.headerText, "headerText");
+    check(restored.headerBorder, theme.headerBorder, "headerBorder");
+    check(restored.progressBg, theme.progressBg, "progressBg");
+    check(restored.progressChunk, theme.progressChunk, "progressChunk");
+    check(restored.progressText, theme.progressText, "progressText");
+    check(restored.progressBorder, theme.progressBorder, "progressBorder");
+    check(restored.menuBg, theme.menuBg, "menuBg");
+    check(restored.menuText, theme.menuText, "menuText");
+    check(restored.menuSelectedBg, theme.menuSelectedBg, "menuSelectedBg");
+    check(restored.menuBorder, theme.menuBorder, "menuBorder");
+    check(restored.deleteEnabledBg, theme.deleteEnabledBg, "deleteEnabledBg");
+    check(restored.deleteEnabledBorder, theme.deleteEnabledBorder, "deleteEnabledBorder");
+
+    // The semi-transparent alpha must survive the round-trip exactly.
+    assert(restored.percentBarColor.alpha() == 100);
+
+    std::cout << "ThemeManager tests passed successfully!\n";
+}
+
 /** Writes the active-preset selection and all user presets to QSettings. */
 void ThemeManager::saveSettings() const {
     QSettings settings("SpaceMap", "SpaceMap");

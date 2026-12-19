@@ -232,6 +232,37 @@ QString FileTreeModel::formatSize(uint64_t bytes) {
     return QString::number(size, 'f', unitIndex == 0 ? 0 : 2) + " " + units[unitIndex];
 }
 
+// ---------------------------------------------------------------------------
+// Self-test. FileTreeModel::test_format_size() is called by main() when the
+// program is started with --test-only. It checks formatSize() at the unit
+// boundaries: plain bytes print without decimals, everything from KB up
+// uses two decimals, and TB is the largest unit (bigger values stay in TB).
+// Each check uses assert(), so a failure aborts in non-NDEBUG builds.
+// ---------------------------------------------------------------------------
+#include <cassert>
+#include <iostream>
+
+/** Runs the formatSize() self-test described above; prints a line on success. */
+void FileTreeModel::test_format_size() {
+    // Bytes: no decimals below 1 KB.
+    assert(formatSize(0) == "0 B");
+    assert(formatSize(1) == "1 B");
+    assert(formatSize(512) == "512 B");
+    assert(formatSize(1023) == "1023 B");
+
+    // KB and up: exactly two decimals (1 KB = 1024 B).
+    assert(formatSize(1024) == "1.00 KB");
+    assert(formatSize(1536) == "1.50 KB");
+    assert(formatSize(1024 * 1024) == "1.00 MB");
+    assert(formatSize(1024ULL * 1024 * 1024) == "1.00 GB");
+    assert(formatSize(1099511627776ULL) == "1.00 TB");
+
+    // TB is the largest unit: 1024 TiB still formats in TB.
+    assert(formatSize(1024ULL * 1099511627776ULL) == "1024.00 TB");
+
+    std::cout << "FileTreeModel tests passed successfully!\n";
+}
+
 /**
  * Sorts every level of the tree by @p column and resets the model.
  *
