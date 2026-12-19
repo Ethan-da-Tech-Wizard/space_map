@@ -38,6 +38,9 @@ public:
     // Helper to format byte sizes
     static QString formatSize(uint64_t bytes);
 
+    // Self-test for formatSize(), run by --test-only (see main.cpp).
+    static void test_format_size();
+
 
 private:
     // Not owned; the Scanner owns the tree.

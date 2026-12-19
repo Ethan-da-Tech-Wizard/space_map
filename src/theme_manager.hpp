@@ -114,6 +114,10 @@ public:
     QJsonObject themeToJson(const Theme& t) const;
     Theme themeFromJson(const QJsonObject& obj) const;
 
+    // Self-test for the themeToJson()/themeFromJson() round-trip,
+    // run by --test-only (see main.cpp).
+    static void test_theme_json_round_trip();
+
 signals:
     void themeChanged();
 

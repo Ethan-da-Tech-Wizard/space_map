@@ -9,7 +9,8 @@
 //   spacemap                     start the Qt GUI (MainWindow)
 //   spacemap --elevate           relaunch via pkexec (Linux) to read protected folders
 //   spacemap --test-only         run the built-in self-tests (tree_node.cpp,
-//                                scanner.cpp) and exit 0
+//                                scanner.cpp, file_tree_model.cpp,
+//                                theme_manager.cpp); exits non-zero on failure
 //   spacemap --benchmark PATH    scan PATH headlessly and print throughput
 //
 // Design decisions: privilege elevation is opt-in (never automatic) so the
@@ -22,6 +23,8 @@
 #include "main_window.hpp"
 #include "tree_node.hpp"
 #include "scanner.hpp"
+#include "file_tree_model.hpp"
+#include "theme_manager.hpp"
 #include <QApplication>
 #include <iostream>
 #include <chrono>
@@ -138,16 +141,23 @@ int main(int argc, char* argv[]) {
     // normal GUI starts: they use assert() (an abort in non-NDEBUG builds), spawn
     // threads and write a scratch directory under the system temp folder.
     if (argc > 1 && std::string(argv[1]) == "--test-only") {
-        // Each exception is only reported: a failing self-test must not turn into a crash dump.
+        // Each exception is only reported (a failing self-test must not turn
+        // into a crash dump), but it fails the run: --test-only exits
+        // non-zero so CI catches self-test failures.
+        bool ok = true;
         try {
             TreeNode::test_tree_node();
             Scanner::test_scanner();
+            FileTreeModel::test_format_size();
+            ThemeManager::test_theme_json_round_trip();
         } catch (const std::exception& e) {
             std::cerr << "Warning: Self-tests failed to initialize: " << e.what() << "\n";
+            ok = false;
         } catch (...) {
             std::cerr << "Warning: Unknown exception during self-tests." << "\n";
+            ok = false;
         }
-        return 0;
+        return ok ? 0 : 1;
     }
 
     // Headless benchmark. No QApplication is created: Scanner is a QObject but
